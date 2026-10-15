@@ -6,7 +6,7 @@ resource "azurerm_virtual_network" "k3s" {
   tags                = var.tags
 }
 
-# Outbound address of k3s01. nsg-k3s denies all inbound traffic to it.
+# Public address of k3s01. nsg-k3s denies all inbound traffic except UDP 48726.
 resource "azurerm_public_ip" "k3s" {
   name                = "pip-k3s"
   location            = var.location
@@ -16,7 +16,7 @@ resource "azurerm_public_ip" "k3s" {
   zones               = [var.availability_zone]
   # Applies to inbound flows only; the outbound idle timeout is fixed at 4 minutes.
   idle_timeout_in_minutes = 10
-  tags                    = merge(var.tags, { Purpose = "outbound-only" })
+  tags                    = merge(var.tags, { Purpose = "outbound-and-udp-48726" })
 }
 
 resource "azurerm_subnet" "k3s" {
@@ -34,6 +34,19 @@ resource "azurerm_network_security_group" "k3s" {
   resource_group_name = data.azurerm_resource_group.shared.name
   tags                = var.tags
 
+  security_rule {
+    name                       = "AllowUdp48726Inbound"
+    priority                   = 1000
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Udp"
+    source_port_range          = "*"
+    destination_port_range     = "48726"
+    source_address_prefix      = "*"
+    destination_address_prefix = "10.43.1.4"
+  }
+
+  # Overrides Azure's default AllowVnetInBound and AllowAzureLoadBalancerInBound rules.
   security_rule {
     name                       = "DenyAllInbound"
     priority                   = 4096
@@ -53,7 +66,7 @@ resource "azurerm_subnet_network_security_group_association" "k3s" {
 }
 
 resource "azurerm_network_interface" "k3s" {
-  #checkov:skip=CKV_AZURE_119:The public IP is outbound-only: nsg-k3s denies all inbound traffic and the host firewall accepts SSH only from private ranges.
+  #checkov:skip=CKV_AZURE_119:nsg-k3s denies all inbound traffic to the public IP except UDP 48726, and the host firewall accepts SSH only from private ranges.
   name                           = "nic-k3s"
   location                       = var.location
   resource_group_name            = data.azurerm_resource_group.shared.name
