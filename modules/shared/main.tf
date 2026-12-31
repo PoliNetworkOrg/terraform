@@ -67,12 +67,12 @@ resource "azurerm_storage_container" "zerobyte" {
   }
 }
 
-resource "azurerm_storage_container_immutability_policy" "backup" {
-  storage_container_resource_manager_id = azurerm_storage_container.backup.id
-  immutability_period_in_days           = 30
-  protected_append_writes_enabled       = true
-}
-
+# The privacy policy promises that backups are gone after 90 days. Lifecycle rules
+# delete at 55 days, and soft delete keeps the data for 30 more; the margin covers
+# the rule's daily runs, which remove the current blob first and its version later.
+# The container must not have an immutability policy: lifecycle rules can't delete
+# blobs in an immutable container.
+# https://learn.microsoft.com/azure/storage/blobs/lifecycle-management-overview
 resource "azurerm_storage_management_policy" "backup" {
   storage_account_id = azurerm_storage_account.backup.id
 
@@ -87,15 +87,15 @@ resource "azurerm_storage_management_policy" "backup" {
 
     actions {
       base_blob {
-        delete_after_days_since_modification_greater_than = 90
+        delete_after_days_since_modification_greater_than = 55
       }
 
       snapshot {
-        delete_after_days_since_creation_greater_than = 90
+        delete_after_days_since_creation_greater_than = 55
       }
 
       version {
-        delete_after_days_since_creation = 90
+        delete_after_days_since_creation = 55
       }
     }
   }

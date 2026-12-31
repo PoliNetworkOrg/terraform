@@ -27,11 +27,6 @@ moved {
 }
 
 moved {
-  from = module.foundation.azurerm_storage_container_immutability_policy.backup
-  to   = module.shared.azurerm_storage_container_immutability_policy.backup
-}
-
-moved {
   from = module.foundation.azurerm_storage_management_policy.backup
   to   = module.shared.azurerm_storage_management_policy.backup
 }
